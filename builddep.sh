@@ -60,6 +60,8 @@ fpm -s dir -t deb -n "$PKGNAME" -v "$PKGVERSION" \
 --description "Service for synchronizing MPD volume to CamillaDSP." \
 --deb-systemd etc/mpd2cdspvolume.service \
 --depends python3-mpd \
+--depends python3-websocket \
+--depends python3-yaml \
 --depends 'python3-camilladsp >= 4.0.0' \
 --after-install etc/postinstall.sh \
 root/usr/=/usr/. \
