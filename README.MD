@@ -8,10 +8,11 @@ Starting from mpd2cdspvolume version `1.0.0` support for camilladsp 1.x is dropp
 
 # Introduction
 
-[MPD2CamillaDSPVolume](https://github.com/bitkeeper/mpd2cdspvolume) makes it possible to control the volume of CamillaDSP with the volume of MPD.
+[MPD2CamillaDSPVolume](https://github.com/bitkeeper/mpd2cdspvolume) makes it possible to control the volume of CamillaDSP with the volume of MPD, and optionally the other way around.
 
 Features:
 - Synchronize the volume of [MPD](https://www.musicpd.org/) to [CamillaDSP](https://github.com/HEnquist/camilladsp)
+- Synchronize volume changes made in CamillaDSP (e.g. with CamillaGUI) back to MPD (default, can be turned off), see [Two-way sync](#two-way-sync)
 - When [alsa_cdsp](https://github.com/scripple/alsa_cdsp) is used, support the use of  volume state file:
   - When alsa_cdsp stop CamillaDSP the state file is writen
   - When the volume is changed, while no music is playing, also the state file is writen.
@@ -21,6 +22,7 @@ Features:
 How it works:
 * It listens to MPD Mixer changes.
 * When CamillaDSP is running, the changed volume is send to CamillaDSP else to the statefile.
+* With two-way sync it also watches the statefile, which CamillaDSP saves after each volume change, and reads the new volume from CamillaDSP.
 
 Requires:
 * Add in alsa_cdsp config for the `cargs` the argument to the correct statefile ` -s <path_t_your_statefile>` to start camilladsp with the correct statefile.
@@ -78,11 +80,15 @@ sudo chown -R mpd /var/lib/cdsp
 
 # Commandline use
 ```bash
-usage: mpd2cdspvolume [-h] [-V] [-v] [--mpd_host MPD_HOST] [--mpd_port MPD_PORT] [--cdsp_host CDSP_HOST] [--cdsp_port CDSP_PORT] [-s VOLUME_STATE_FILE] [-p PID_FILE] [-c CONFIG]
+usage: mpd2cdspvolume [-h] [-V] [-v] [--mpd_host MPD_HOST]
+                      [--mpd_port MPD_PORT] [--cdsp_host CDSP_HOST]
+                      [--cdsp_port CDSP_PORT] [-s VOLUME_STATE_FILE]
+                      [-p PID_FILE] [-c CONFIG]
+                      [--sync_direction {mpd2cdsp,both}]
 
-Synchronize MPD volume to CamillaDSP
+Synchronize MPD volume to CamillaDSP (and optionally back)
 
-optional arguments:
+options:
   -h, --help            show this help message and exit
   -V, --version         show program's version number and exit
   -v, --verbose         Show debug output.
@@ -92,20 +98,46 @@ optional arguments:
                         Host running CamillaDSP. (default: 127.0.0.1)
   --cdsp_port CDSP_PORT
                         Port used by CamillaDSP. (default: 1234)
-  -s VOLUME_STATE_FILE, --volume_state_file VOLUME_STATE_FILE
+  -s, --volume_state_file VOLUME_STATE_FILE
                         File where to store the volume state. (default: None)
-  -p PID_FILE, --pid_file PID_FILE
+  -p, --pid_file PID_FILE
                         Write PID of process to this file. (default: None)
-  -c CONFIG, --config CONFIG
-                        Load config from a file (default: None)
+  -c, --config CONFIG   Load config from a file (default: None)
+  --sync_direction {mpd2cdsp,both}
+                        mpd2cdsp: MPD -> CamillaDSP, both: also CamillaDSP ->
+                        MPD (requires --volume_state_file). Overrides the
+                        config file. (default: both)
 ```
 
 example:
 
 ```bash
-sudo -H -u mpd bash -c "/usr/local/bin/mpd2cdspvolume --verbose --pid_file /var/run/mpd2cdspvol/mpd2cdspvol.pid --volume_state_file /var/lib/cdsp/statefile.yml --config /etc/mpd2cdspvolume.config"
+sudo -H -u mpd bash -c "/usr/local/bin/mpd2cdspvolume --verbose --volume_state_file /var/lib/cdsp/statefile.yml --config /etc/mpd2cdspvolume.config"
 ```
 This will run the program as user `mpd` and with `--verbose` show output of the actions.
+
+## Config file
+The config file (`--config`, the service uses `/etc/mpd2cdspvolume.config`) has a `[default]` section:
+
+| Setting | Default | Description |
+|---|---|---|
+| dynamic_range | 60 | Dynamic range of the volume curve in dB |
+| volume_offset | 0 | Constant extra attenuation in dB |
+| sync_direction | both | `both`: MPD → CamillaDSP and CamillaDSP → MPD. `mpd2cdsp`: only MPD → CamillaDSP |
+
+The command line option `--sync_direction` overrides the config file.
+
+## Two-way sync
+By default (`sync_direction = both`), a volume change made directly in CamillaDSP (for example with CamillaGUI or another websocket client) is also set in MPD.
+
+- Set `sync_direction = mpd2cdsp` in the config file for the old one-way behaviour.
+- Requires `--volume_state_file`, the same state file that CamillaDSP uses (`-s`). Without a state file only MPD → CamillaDSP is used. CamillaDSP has no volume event, but saves the state file after each volume change. mpd2cdspvolume watches the file (inotify) and then reads the volume from CamillaDSP.
+- Delay: CamillaDSP saves the state file at most once per second, so MPD follows within about 0-1 s. The audio changes immediately.
+- MPD has whole percentages only. A CamillaDSP volume that maps to the current MPD volume doesn't change MPD, and CamillaDSP keeps its exact value. Changes are never sent back to where they came from.
+- When MPD and CamillaDSP change at the same moment, the MPD volume wins.
+- Only while MPD is playing. When another source uses CamillaDSP (e.g. Bluetooth, MPD is stopped), its volume doesn't change the MPD volume.
+- Changes of the state file while CamillaDSP isn't running are ignored.
+- The mute state of CamillaDSP is not synchronized (MPD has no mute).
 
 ## alsa_cdsp support
 When also  [alsa_cdsp](https://github.com/scripple/alsa_cdsp) is used, alsa_cdsp start and stop camilladsp on source change like samplerate. Also when music is pauzed camilladsp is stopped. [moOde](https://www.moode.org) is an example that uses alsa_cdsp
