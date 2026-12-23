@@ -51,32 +51,17 @@ def test_lin_vol_curve_is_monotonic(dynamic_range):
 
 
 # ----------------------------------------------------------------------------
-# MPD status handling
+# VolumeSync (MPD status handling)
 
-class Recorder:
-    def __init__(self, result=True):
-        self.calls = []
-        self.result = result
-
-    def __call__(self, volume_db):
-        self.calls.append(volume_db)
-        return self.result
+def test_sync_default_dynamic_range_and_offset():
+    sync = m.VolumeSync()
+    assert sync.dynamic_range == 60.0
+    assert sync.volume_offset == 0.0
 
 
-def make_monitor(callback=None, **kwargs):
-    return m.MPDMixerMonitor(callback=callback, **kwargs)
-
-
-def test_monitor_default_dynamic_range_and_offset():
-    monitor = make_monitor()
-    assert monitor._dynamic_range == 60.0
-    assert monitor._volume_offset == 0.0
-
-
-def test_monitor_dynamic_range_zero_is_not_replaced():
-    # 0 is rejected by get_config(); the monitor itself must not silently change a given value
-    monitor = make_monitor(dynamic_range=45.0, volume_offset=0.0)
-    assert monitor._dynamic_range == 45.0
+def test_sync_given_values_are_kept():
+    sync = m.VolumeSync(dynamic_range=45.0, volume_offset=0.0)
+    assert sync.dynamic_range == 45.0
 
 
 @pytest.mark.parametrize('status', [
@@ -84,49 +69,41 @@ def test_monitor_dynamic_range_zero_is_not_replaced():
     {'volume': '-1'},         # older MPD
     {'volume': 'garbage'},
     {'volume': None},
+    {'volume': 'nan'},
 ])
-def test_status_without_volume_returns_false(status):
-    callback = Recorder()
-    monitor = make_monitor(callback)
-    assert monitor._handle_mpd_status(status) is False
-    assert callback.calls == []
+def test_status_without_volume_gives_nothing(status):
+    sync = m.VolumeSync()
+    assert sync.on_mpd_status(status) is None
 
 
-def test_status_volume_change_calls_callback():
-    callback = Recorder()
-    monitor = make_monitor(callback, dynamic_range=60)
-    assert monitor._handle_mpd_status({'volume': '50'}) is True
-    assert callback.calls == [pytest.approx(-30.0)]
-    assert monitor._volume == 50
+def test_status_volume_change_gives_db():
+    sync = m.VolumeSync(dynamic_range=60)
+    assert sync.on_mpd_status({'volume': '50'}) == pytest.approx(-30.0)
 
 
-def test_status_unchanged_volume_returns_false():
-    callback = Recorder()
-    monitor = make_monitor(callback)
-    monitor._handle_mpd_status({'volume': '50'})
-    assert monitor._handle_mpd_status({'volume': '50'}) is False
-    assert len(callback.calls) == 1
+def test_status_unchanged_volume_gives_nothing():
+    sync = m.VolumeSync()
+    sync.on_mpd_status({'volume': '50'})
+    assert sync.on_mpd_status({'volume': '50'}) is None
+
+
+def test_status_missing_volume_keeps_last_volume():
+    sync = m.VolumeSync()
+    sync.on_mpd_status({'volume': '50'})
+    assert sync.on_mpd_status({}) is None
+    assert sync.on_mpd_status({'volume': '50'}) is None
 
 
 def test_status_volume_offset_is_subtracted():
-    callback = Recorder()
-    monitor = make_monitor(callback, dynamic_range=60, volume_offset=6)
-    monitor._handle_mpd_status({'volume': '50'})
-    assert callback.calls == [pytest.approx(-36.0)]
+    sync = m.VolumeSync(dynamic_range=60, volume_offset=6)
+    assert sync.on_mpd_status({'volume': '50'}) == pytest.approx(-36.0)
 
 
-def test_status_loop_terminates_when_volume_disappears():
-    """ The loop in run_monitor() must end when the volume is no longer reported. """
-    callback = Recorder()
-    monitor = make_monitor(callback)
-    statuses = iter([{'volume': '40'}, {}, {'volume': '40'}])
-    status = next(statuses)
-    loops = 0
-    while monitor._handle_mpd_status(status):
-        status = next(statuses)
-        loops += 1
-        assert loops < 10
-    assert loops == 1
+def test_reset_forces_next_sync():
+    sync = m.VolumeSync()
+    sync.on_mpd_status({'volume': '50'})
+    sync.reset()
+    assert sync.on_mpd_status({'volume': '50'}) == pytest.approx(-30.0)
 
 
 # ----------------------------------------------------------------------------

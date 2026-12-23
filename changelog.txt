@@ -14,7 +14,14 @@
 * [feat] Check CamillaDSP version on connect
 * [feat] Service restarts on failure and starts after MPD
 * [chore] Use python3 and yaml.safe_load, warnings and errors are always logged
+* [refactor] New main loop based on asyncio (python-mpd2 asyncio client), no blocking calls in the loop
+* [fix] Clean stop on SIGTERM/SIGINT in every state, also while MPD isn't reachable
+* [feat] Timeouts for MPD (10 s) and the CamillaDSP websocket (2 s), reconnect to MPD with backoff (1-5 s)
+* [feat] Only the most recent volume is sent to CamillaDSP, changes during a send are combined
+* [feat] When CamillaDSP isn't reachable, retry for 2 s after writing the state file (replaces the 400 ms wait on unmute)
+* [remove] Service doesn't use a PID file any more (option --pid_file is still available)
 * [test] Unit tests for volume curve, state file handling and MPD status handling
+* [test] Tests for the event loop with a fake MPD server, and for the complete process
 
 2.0.0
 * [fix] Support for Camilladsp 3.x

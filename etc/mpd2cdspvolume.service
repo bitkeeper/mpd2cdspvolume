@@ -5,7 +5,7 @@ After=network-online.target mpd.service
 [Service]
 Type=simple
 User=mpd
-ExecStart=/usr/local/bin/mpd2cdspvolume --pid_file /var/run/mpd2cdspvol/mpd2cdspvol.pid --volume_state_file /var/lib/cdsp/statefile.yml --config /etc/mpd2cdspvolume.config
+ExecStart=/usr/local/bin/mpd2cdspvolume --volume_state_file /var/lib/cdsp/statefile.yml --config /etc/mpd2cdspvolume.config
 Restart=on-failure
 RestartSec=2
 

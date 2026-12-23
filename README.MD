@@ -44,7 +44,7 @@ Requires:
 
 | File    |      Description    |
 |----------  |-----------------|
-| /var/run/mpd2cdspvol/mpd2cdspvol.pid | Contains PID of mpd2cdspvolume. Path is in a temp.fs and is created on boot by `usr/lib/tmpfiles.d/mpd2cdspvolume.conf` |
+| /var/run/mpd2cdspvol/mpd2cdspvol.pid | Optional (`--pid_file`), contains PID of mpd2cdspvolume. Not used by the service any more. Path is in a temp.fs and is created on boot by `usr/lib/tmpfiles.d/mpd2cdspvolume.conf` |
 | /var/lib/cdsp/statefile.yml | Contains the volume_state as required by camilladsp. Path is postinstall.sh (typical runned on deb install time)|
 
 # Install
@@ -142,6 +142,8 @@ With the script `builddep.sh` you can build a debian package for `mpd2cdspvolume
 This requires that you have `fpm` installed.
 And to the system where the package should be installed also the following packages should be present:
 * python3-mpd (python-mpd2)
+* python3-websocket
+* python3-yaml
 * python3-camilladsp (4.0.0 or higher)
 
 # Tests
