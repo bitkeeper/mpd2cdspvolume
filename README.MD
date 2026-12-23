@@ -2,6 +2,8 @@ MPD2CamillaDSPVolume<!-- omit in toc -->
 =============================================
 bitkeeper @ github 2022
 
+Starting from mpd2cdspvolume version `2.1.0` only CamillaDSP 4.x and 5.x are supported (Python package camilladsp 4.0.0 or higher).
+
 Starting from mpd2cdspvolume version `1.0.0` support for camilladsp 1.x is dropped. With that also the command `cdspstorevolume` is dropped.
 
 # Introduction
@@ -36,7 +38,7 @@ Requires:
 | etc/mpd2cdspvolume.config | mpd2cdspvolume config file*                                  | /etc/mpd2cdspvolume.config
 | etc/postinstall.sh      | runned as part of deb install                             | na |
 
-*) contains dynamic_range and volume_offset
+*) contains dynamic_range (default 60 dB) and volume_offset (default 0 dB)
 
 ## Run-time created/used state files
 
@@ -139,8 +141,14 @@ If you use alsa_cdsp run it as the same user as from the process that runs alsa_
 With the script `builddep.sh` you can build a debian package for `mpd2cdspvolume`.
 This requires that you have `fpm` installed.
 And to the system where the package should be installed also the following packages should be present:
-* python3-mpd2
-* python3-camilladsp
+* python3-mpd (python-mpd2)
+* python3-camilladsp (4.0.0 or higher)
+
+# Tests
+Unit tests are in `tests/` and require `pytest`:
+```bash
+python3 -m pytest tests
+```
 
 
 
