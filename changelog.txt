@@ -1,3 +1,21 @@
+2.1.0
+* [refactor!] Support only CamillaDSP 4.x and 5.x (and Python package camilladsp >= 4.0.0)
+* [fix] Endless status loop (100% CPU) when MPD reports no volume
+* [fix] New state file is created with a safe volume (-30 dB) instead of 0 dB
+* [fix] State file is written atomically, so CamillaDSP never reads a half written file
+* [fix] Invalid state file content is repaired instead of causing a crash
+* [fix] Writing the state file no longer clears the mute state
+* [fix] Crash on start-up without --volume_state_file
+* [fix] Crash on MPD timeouts, MPD command errors and CamillaDSP errors
+* [fix] Volume is synchronised again after a reconnect to MPD
+* [fix] Same default dynamic range (60 dB) everywhere, dynamic_range may be a float
+* [fix] Clear error on invalid values in the config file
+* [remove] CamillaDSP 2.x volume readback workaround
+* [feat] Check CamillaDSP version on connect
+* [feat] Service restarts on failure and starts after MPD
+* [chore] Use python3 and yaml.safe_load, warnings and errors are always logged
+* [test] Unit tests for volume curve, state file handling and MPD status handling
+
 2.0.0
 * [fix] Support for Camilladsp 3.x
 * [refactor] drop support for older versions
