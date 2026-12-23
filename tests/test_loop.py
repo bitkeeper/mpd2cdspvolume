@@ -338,3 +338,42 @@ def test_process_without_state_file(tmp_path, fake_mpd):
         code, _, out = stop_process(proc)
     assert code == 0, out
     assert 'Traceback' not in out
+
+
+def test_default_sync_direction_is_both():
+    assert m.DEFAULT_SYNC_DIRECTION == m.SYNC_BOTH
+
+
+@pytest.mark.parametrize('config, expected', [
+    (None, 'both'),                                 # no config file
+    ('', 'both'),                                   # config file without sync_direction (as shipped)
+    ('sync_direction = mpd2cdsp\n', 'mpd2cdsp'),
+    ('sync_direction = both\n', 'both'),
+])
+def test_process_sync_direction(tmp_path, fake_mpd, config, expected):
+    extra = []
+    if config is not None:
+        config_file = tmp_path / 'mpd2cdspvolume.config'
+        config_file.write_text('[default]\ndynamic_range = 60\nvolume_offset = 0\n' + config)
+        extra = ['-c', str(config_file)]
+    proc, state_file, _ = start_process(tmp_path, fake_mpd.port, extra)
+    try:
+        assert wait_for(lambda: read_main_volume(state_file) == pytest.approx(-30.0))
+    finally:
+        code, _, out = stop_process(proc)
+    assert code == 0, out
+    assert 'sync direction: {}'.format(expected) in out
+    assert ('watching state file' in out) == (expected == 'both')
+
+
+def test_process_command_line_overrides_config(tmp_path, fake_mpd):
+    config_file = tmp_path / 'mpd2cdspvolume.config'
+    config_file.write_text('[default]\nsync_direction = both\n')
+    proc, state_file, _ = start_process(tmp_path, fake_mpd.port,
+                                        ['-c', str(config_file), '--sync_direction', 'mpd2cdsp'])
+    try:
+        assert wait_for(lambda: read_main_volume(state_file) == pytest.approx(-30.0))
+    finally:
+        code, _, out = stop_process(proc)
+    assert code == 0, out
+    assert 'sync direction: mpd2cdsp' in out

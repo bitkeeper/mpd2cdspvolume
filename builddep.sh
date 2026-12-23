@@ -16,7 +16,7 @@ fi
 
 if [ -z "$PKGVERSION" ]
 then
-PKGVERSION="2.1.0"
+PKGVERSION="3.0.0"
 fi
 
 if [ -z "$DEBVER" ]
@@ -57,7 +57,7 @@ fpm -s dir -t deb -n "$PKGNAME" -v "$PKGVERSION" \
 --deb-priority optional \
 --url https://github.com/bitkeeper/mpd2cdspvolume \
 -m "$DEBEMAIL" \
---description "Service for synchronizing MPD volume to CamillaDSP." \
+--description "Service for synchronizing MPD volume to CamillaDSP and optionally back." \
 --deb-systemd etc/mpd2cdspvolume.service \
 --depends python3-mpd \
 --depends python3-websocket \

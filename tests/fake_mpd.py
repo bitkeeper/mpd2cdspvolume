@@ -1,7 +1,7 @@
 """
 Minimal fake MPD server for tests.
 
-Supports the commands used by mpd2cdspvolume: idle, noidle, status and close.
+Supports the commands used by mpd2cdspvolume: idle, noidle, status, setvol and close.
 Runs its own asyncio loop in a background thread, so it can be used from synchronous tests
 and from tests that run their own event loop.
 """
@@ -28,8 +28,9 @@ class _Client:
 
 
 class FakeMPD:
-    def __init__(self, volume: Optional[int] = 50):
+    def __init__(self, volume: Optional[int] = 50, state: str = 'play'):
         self._volume = volume
+        self._state = state
         self._clients: set = set()
         self._server = None
         self._loop = asyncio.new_event_loop()
@@ -38,6 +39,7 @@ class FakeMPD:
         self.port: Optional[int] = None
         self.connections = 0
         self.status_requests = 0
+        self.setvol_requests = []
 
     # ------------------------------------------------------------------
     # control from the test thread
@@ -68,12 +70,20 @@ class FakeMPD:
         """ Set the volume (None: no mixer, volume is left out of status) and notify idle clients """
         self._call(self._set_volume, volume)
 
+    def set_state(self, state: str):
+        """ Set the player state (play, pause, stop) and notify idle clients """
+        self._call(self._set_state, state)
+
     def close(self):
         try:
             self.stop()
         finally:
             self._loop.call_soon_threadsafe(self._loop.stop)
             self._thread.join(5)
+
+    @property
+    def volume(self) -> Optional[int]:
+        return self._volume
 
     # ------------------------------------------------------------------
     # server side
@@ -101,12 +111,17 @@ class FakeMPD:
         for client in self._clients:
             client.notify('mixer')
 
+    def _set_state(self, state):
+        self._state = state
+        for client in self._clients:
+            client.notify('player')
+
     def _status(self) -> bytes:
         self.status_requests += 1
         lines = ''
         if self._volume is not None:
             lines += 'volume: {}\n'.format(self._volume)
-        lines += 'repeat: 0\nrandom: 0\nstate: play\nOK\n'
+        lines += 'repeat: 0\nrandom: 0\nstate: {}\nOK\n'.format(self._state)
         return lines.encode()
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
@@ -143,6 +158,14 @@ class FakeMPD:
                     pass        # MPD ignores noidle outside idle
                 elif cmd == 'status':
                     writer.write(self._status())
+                elif cmd.startswith('setvol'):
+                    value = int(cmd.split(None, 1)[1].strip('"'))
+                    self.setvol_requests.append(value)
+                    if self._volume is None:
+                        writer.write(b'ACK [52@0] {setvol} problems setting volume\n')
+                    else:
+                        self._set_volume(value)     # notifies all clients, also this one
+                        writer.write(b'OK\n')
                 elif cmd == 'close':
                     break
                 else:

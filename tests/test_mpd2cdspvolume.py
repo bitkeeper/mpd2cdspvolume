@@ -341,17 +341,18 @@ def write_config(tmp_path, body):
 
 
 def test_config_values(tmp_path):
-    path = write_config(tmp_path, 'dynamic_range = 60.5\nvolume_offset = 3\n')
-    assert m.get_config(path) == (60.5, 3.0)
+    path = write_config(tmp_path, 'dynamic_range = 60.5\nvolume_offset = 3\nsync_direction = Both\n')
+    assert m.get_config(path) == (60.5, 3.0, 'both')
 
 
 def test_config_missing_values(tmp_path):
     path = write_config(tmp_path, '')
-    assert m.get_config(path) == (None, None)
+    assert m.get_config(path) == (None, None, None)
 
 
 @pytest.mark.parametrize('body', ['dynamic_range = 0\n', 'dynamic_range = -10\n',
-                                  'dynamic_range = abc\n', 'volume_offset = nan\n'])
+                                  'dynamic_range = abc\n', 'volume_offset = nan\n',
+                                  'sync_direction = cdsp2mpd\n'])
 def test_config_invalid_values(tmp_path, body):
     path = write_config(tmp_path, body)
     with pytest.raises(ValueError):
@@ -360,7 +361,7 @@ def test_config_invalid_values(tmp_path, body):
 
 def test_shipped_config_is_valid():
     path = Path(__file__).resolve().parent.parent / 'etc' / 'mpd2cdspvolume.config'
-    assert m.get_config(path) == (60.0, 0.0)
+    assert m.get_config(path) == (60.0, 0.0, None)    # sync_direction not in shipped config: default
 
 
 def test_camilladsp_library_supported():

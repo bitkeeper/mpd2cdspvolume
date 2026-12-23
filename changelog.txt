@@ -1,3 +1,12 @@
+3.0.0
+* [feat!] Sync from CamillaDSP to MPD, on by default (sync_direction = both). Set sync_direction = mpd2cdsp in the config file for one-way sync
+* [feat] Detect CamillaDSP volume changes by watching its state file (inotify) and reading the volume over the websocket
+* [feat] Echo suppression: changes are not sent back, and a CamillaDSP volume that maps to the current MPD volume keeps its exact value
+* [feat] When MPD and CamillaDSP change at the same moment, the MPD volume wins
+* [feat] CamillaDSP changes are only synced to MPD while MPD is playing (not during e.g. Bluetooth)
+* [feat] Command line option --sync_direction (overrides the config file)
+* [test] Tests for the inverse volume curve, the state file watcher and the two-way sync
+
 2.1.0
 * [refactor!] Support only CamillaDSP 4.x and 5.x (and Python package camilladsp >= 4.0.0)
 * [fix] Endless status loop (100% CPU) when MPD reports no volume
